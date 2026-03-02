@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "funasr-mcp"
+version = "0.1.0"
+description = "Local MCP server for FunASR audio/video transcription"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "fastmcp>=2.0.0",
+  "funasr>=1.3.1",
+  "numpy>=1.24.0",
+  "soundfile>=0.12.1",
+  "torch>=2.2.0",
+  "torchaudio>=2.2.0"
+]
+
+[project.scripts]
+funasr-mcp = "funasr_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/funasr_mcp"]
