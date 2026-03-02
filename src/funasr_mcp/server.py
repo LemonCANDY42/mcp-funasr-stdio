@@ -268,7 +268,8 @@ def asr_detect_speech_segments(
 
 
 def main() -> None:
-    mcp.run()
+    # Keep stdio output protocol-clean for MCP clients.
+    mcp.run(show_banner=False)
 
 
 if __name__ == "__main__":
