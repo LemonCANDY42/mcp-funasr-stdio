@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -15,13 +16,16 @@ class BackendReport:
     reason: str
 
 
-def _normalize_backend(raw: str) -> str:
+def normalize_backend(raw: str) -> str:
     value = raw.strip().lower()
     aliases = {
         "coreml": "mps",
         "metal": "mps",
         "apple": "mps",
+        "auto": "auto",
         "vk": "vulkan",
+        "cpu:0": "cpu",
+        "cuda:0": "cuda",
     }
     return aliases.get(value, value)
 
@@ -65,7 +69,12 @@ def _torch_vulkan_probe() -> bool:
 def backend_candidates() -> list[str]:
     forced = os.environ.get("FUNASR_BACKEND", "").strip()
     if forced:
-        return [_normalize_backend(forced), "cpu"]
+        forced_backend = normalize_backend(forced)
+        if forced_backend == "auto":
+            forced_backend = "cpu"
+        if forced_backend == "cpu":
+            return ["cpu"]
+        return [forced_backend, "cpu"]
 
     candidates: list[str] = []
     cuda_ok, mps_ok = _torch_probe()
@@ -84,12 +93,24 @@ def backend_candidates() -> list[str]:
     seen: set[str] = set()
     ordered: list[str] = []
     for item in candidates:
-        key = _normalize_backend(item)
+        key = normalize_backend(item)
         if key in seen:
             continue
         seen.add(key)
         ordered.append(key)
     return ordered
+
+
+def resolve_backend_candidates(requested_backend: str | None) -> list[str]:
+    if not requested_backend or requested_backend.strip().lower() == "auto":
+        return backend_candidates()
+
+    normalized = normalize_backend(requested_backend)
+    if normalized in {"", "auto"}:
+        return backend_candidates()
+    if normalized == "cpu":
+        return ["cpu"]
+    return [normalized, "cpu"]
 
 
 def detect_backend() -> BackendReport:
@@ -121,9 +142,43 @@ def backend_report_dict(model: str | None = None) -> dict[str, Any]:
     }
 
 
+def ffmpeg_available() -> bool:
+    return shutil.which("ffmpeg") is not None
+
+
+def ffprobe_available() -> bool:
+    return shutil.which("ffprobe") is not None
+
+
 def assert_ffmpeg() -> None:
-    if shutil.which("ffmpeg") is None:
+    if not ffmpeg_available():
         raise RuntimeError("ffmpeg is required but not found in PATH")
+
+
+def ffprobe_media(path: str) -> dict[str, Any] | None:
+    if not ffprobe_available():
+        return None
+
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_streams",
+        "-show_format",
+        "-print_format",
+        "json",
+        path,
+    ]
+    completed = subprocess.run(cmd, capture_output=True, text=True)
+    if completed.returncode != 0:
+        return None
+    try:
+        parsed = json.loads(completed.stdout or "{}")
+        if not isinstance(parsed, dict):
+            return None
+        return parsed
+    except Exception:
+        return None
 
 
 def run_ffmpeg_extract(input_path: str, output_path: str) -> None:

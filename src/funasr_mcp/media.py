@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .backend import run_ffmpeg_extract
+from .backend import ffprobe_media, run_ffmpeg_extract
 
 try:
     import soundfile as sf  # type: ignore
@@ -42,6 +42,8 @@ def probe_media(path: str) -> dict[str, Any]:
 
     details: dict[str, Any] = {
         "path": str(resolved),
+        "name": resolved.name,
+        "size_bytes": resolved.stat().st_size,
         "suffix": suffix,
         "kind": kind,
         "extractable_audio": bool(suffix in VIDEO_EXTS),
@@ -61,6 +63,10 @@ def probe_media(path: str) -> dict[str, Any]:
             )
         except Exception as exc:
             details["probe_error"] = str(exc)
+
+    ffprobe = ffprobe_media(str(resolved))
+    if ffprobe:
+        details["ffprobe"] = ffprobe
 
     return details
 

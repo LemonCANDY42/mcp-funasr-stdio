@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "funasr-mcp"
-version = "0.1.0"
-description = "Local MCP server for FunASR audio/video transcription"
+version = "0.2.0"
+description = "Local MCP server for FunASR speech processing (ASR, VAD, async tasks)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
